@@ -1,6 +1,15 @@
 (function (global) {
   const CHAR_IDS = ["gintoki", "kagura", "shinpachi", "katsura"];
+  const POSES = ["run1", "run2", "jump", "slash"];
+  const CHAR_ANCHORS = {
+    gintoki: { run1: 0.457, run2: 0.629, jump: 0.531, slash: 0.448, default: 0.48 },
+    kagura: { run1: 0.555, run2: 0.576, jump: 0.553, slash: 0.439, default: 0.52 },
+    shinpachi: { run1: 0.61, run2: 0.453, jump: 0.524, slash: 0.424, default: 0.50 },
+    katsura: { run1: 0.55, run2: 0.478, jump: 0.601, slash: 0.461, default: 0.50 }
+  };
+
   const charSprites = {};
+  const charPoses = {};
   CHAR_IDS.forEach((id) => {
     const img = new Image();
     const entry = { img, loaded: false };
@@ -9,7 +18,39 @@
     };
     img.src = `assets/chars/${id}.png`;
     charSprites[id] = entry;
+
+    charPoses[id] = {};
+    POSES.forEach((pose) => {
+      const pImg = new Image();
+      const pEntry = { img: pImg, loaded: false };
+      pImg.onload = () => {
+        pEntry.loaded = true;
+      };
+      pImg.src = `assets/chars/${id}_${pose}.png`;
+      charPoses[id][pose] = pEntry;
+    });
   });
+
+  function resolvePoseSprite(charId, poseName) {
+    const poseEntry = charPoses[charId] && charPoses[charId][poseName];
+    const anchors = CHAR_ANCHORS[charId] || {};
+    if (poseEntry && poseEntry.loaded) {
+      return {
+        img: poseEntry.img,
+        anchorX: anchors[poseName] || 0.5,
+        pose: poseName
+      };
+    }
+    const fallback = charSprites[charId];
+    if (fallback && fallback.loaded) {
+      return {
+        img: fallback.img,
+        anchorX: anchors.default || 0.5,
+        pose: "default"
+      };
+    }
+    return null;
+  }
 
   const bgStreet = { img: new Image(), loaded: false };
   bgStreet.img.onload = () => {
@@ -51,8 +92,24 @@
   }
 
   function drawCharacter(ctx, charId, state) {
-    // state: { x, y, w, h, vy, onGround, sliding, slashTimer, animTime, sugarRush, invulnTimer }
-    const { x, y, w, h, vy = 0, onGround, sliding, slashTimer, animTime, sugarRush, invulnTimer } = state;
+    const {
+      x,
+      y,
+      w,
+      h,
+      vy = 0,
+      onGround,
+      sliding,
+      slashTimer,
+      animTime,
+      sugarRush,
+      invulnTimer,
+      runPhase = animTime * 9,
+      squashX = 1,
+      squashY = 1,
+      flipAngle = 0,
+      trail = []
+    } = state;
 
     ctx.save();
     if (invulnTimer > 0 && Math.floor(invulnTimer * 16) % 2 === 0 && !sugarRush) {
@@ -72,8 +129,22 @@
       ctx.restore();
     }
 
-    // 糖分暴走光环
+    // 糖分暴走光环与运动残影
     if (sugarRush) {
+      if (trail && trail.length > 0) {
+        trail.forEach((tr, idx) => {
+          const tSprite = resolvePoseSprite(charId, tr.pose || "run1");
+          if (!tSprite) return;
+          ctx.save();
+          ctx.globalAlpha = 0.14 + idx * 0.08;
+          ctx.translate(tr.x + w / 2, tr.y + h);
+          const drawH = 92;
+          const drawW = drawH * (tSprite.img.naturalWidth / tSprite.img.naturalHeight);
+          ctx.drawImage(tSprite.img, -drawW * tSprite.anchorX, -drawH + 3, drawW, drawH);
+          ctx.restore();
+        });
+      }
+
       ctx.save();
       const pulse = 1 + Math.sin(animTime * 22) * 0.08;
       const grad = ctx.createRadialGradient(cx, y + h * 0.5, 10, cx, y + h * 0.5, 62 * pulse);
@@ -87,35 +158,72 @@
       ctx.restore();
     }
 
-    const bob = onGround && !sliding ? Math.sin(animTime * 18) * 3.5 : 0;
-    const spriteEntry = charSprites[charId];
+    // 选定当前动作帧
+    let poseName = "run1";
+    if (slashTimer > 0) {
+      poseName = "slash";
+    } else if (!onGround) {
+      poseName = "jump";
+    } else if (sliding) {
+      poseName = "run1";
+    } else {
+      poseName = Math.floor(runPhase / Math.PI) % 2 === 0 ? "run1" : "run2";
+    }
 
-    if (spriteEntry && spriteEntry.loaded) {
+    const activeSprite = resolvePoseSprite(charId, poseName);
+
+    if (activeSprite) {
       ctx.save();
-      ctx.translate(cx, bottomY);
+      const lungeX = slashTimer > 0 ? 10 * (slashTimer / 0.24) : 0;
+      const runStepBounce = onGround && !sliding && slashTimer <= 0 ? -Math.abs(Math.sin(runPhase)) * 7.5 : 0;
+
+      ctx.translate(cx + lungeX, bottomY + runStepBounce);
+      ctx.scale(squashX, squashY);
+
       if (sliding) {
-        ctx.rotate(-0.42);
-        ctx.scale(1.08, 0.64);
+        ctx.rotate(-0.44);
+        ctx.scale(1.12, 0.62);
       } else if (!onGround) {
-        const airTilt = Math.max(-0.14, Math.min(0.16, vy * 0.0002));
-        ctx.rotate(airTilt);
+        if (flipAngle > 0) {
+          ctx.translate(0, -44);
+          ctx.rotate(flipAngle);
+          ctx.translate(0, 44);
+        } else {
+          const airTilt = Math.max(-0.16, Math.min(0.18, vy * 0.00022));
+          ctx.rotate(airTilt);
+        }
+      } else if (slashTimer > 0) {
+        ctx.rotate(0.08 * (slashTimer / 0.24));
       } else {
-        ctx.translate(0, bob);
-        ctx.rotate(Math.sin(animTime * 18) * 0.04 + 0.03);
+        // 奔跑时呼吸与前倾摆动
+        ctx.rotate(Math.sin(runPhase) * 0.055 + 0.04);
       }
 
-      const img = spriteEntry.img;
+      const img = activeSprite.img;
       const drawH = 92;
       const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-      if (slashTimer > 0) {
-        ctx.rotate(0.12 * (slashTimer / 0.24));
+      ctx.drawImage(img, -drawW * activeSprite.anchorX, -drawH + 3, drawW, drawH);
+
+      // 滑铲风痕线
+      if (sliding) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-48, -14);
+        ctx.lineTo(-18, -14);
+        ctx.moveTo(-58, -28);
+        ctx.lineTo(-26, -28);
+        ctx.stroke();
       }
-      ctx.drawImage(img, -drawW * 0.48, -drawH + 3, drawW, drawH);
-      drawSlashArc(ctx, charId, slashTimer, sugarRush, 18, -36);
+
+      drawSlashArc(ctx, charId, slashTimer, sugarRush, 22, -38);
       ctx.restore();
       ctx.restore();
       return;
     }
+
+    const bob = onGround && !sliding ? Math.sin(animTime * 18) * 3 : 0;
 
     // 滑铲压扁或跑步上下律动（未加载图片时的矢量兜底）
     ctx.translate(cx, bottomY);

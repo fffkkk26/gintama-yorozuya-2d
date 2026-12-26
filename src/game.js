@@ -146,10 +146,18 @@
         vy: 0,
         jumpsLeft: 2,
         onGround: true,
+        wasOnGround: true,
         sliding: false,
         slideTimer: 0,
         slashTimer: 0,
-        slashCooldown: 0
+        slashCooldown: 0,
+        runPhase: 0,
+        squashX: 1,
+        squashY: 1,
+        flipAngle: 0,
+        dustTimer: 0,
+        trail: [],
+        trailTimer: 0
       },
       obstacles: [],
       items: [],
@@ -224,8 +232,15 @@
       p.sliding = false;
       p.slideTimer = 0;
       p.jumpsLeft -= 1;
+      p.squashX = 0.84;
+      p.squashY = 1.18;
+      if (isDouble) {
+        p.flipAngle = 0.01;
+        addBurst(p.x + p.w / 2, p.y + p.h * 0.75, "#a8dadc", 10);
+      } else {
+        addBurst(p.x + p.w / 2, p.y + p.h, "#ffffff", 6);
+      }
       GintamaAudio.jump(isDouble);
-      addBurst(p.x + p.w / 2, p.y + p.h, "#ffffff", 6);
     }
   }
 
@@ -237,6 +252,9 @@
         p.vy = Math.max(p.vy, 720);
       }
       if (!p.sliding) {
+        p.squashX = 1.15;
+        p.squashY = 0.85;
+        addBurst(p.x + 8, p.y + p.h, "#d8cbb8", 5);
         GintamaAudio.slide();
       }
       p.sliding = true;
@@ -250,6 +268,8 @@
     if (p.slashCooldown > 0) return;
     p.slashTimer = 0.24;
     p.slashCooldown = 0.34;
+    p.squashX = 1.12;
+    p.squashY = 0.92;
     GintamaAudio.slash();
 
     if (state.charId === "katsura" && Math.random() < 0.35) {
@@ -440,6 +460,7 @@
     }
 
     // 玩家垂直物理
+    p.wasOnGround = p.onGround;
     if (!p.onGround) {
       p.vy += 1780 * dt;
       p.y += p.vy * dt;
@@ -448,6 +469,12 @@
         p.vy = 0;
         p.onGround = true;
         p.jumpsLeft = 2;
+        p.flipAngle = 0;
+        if (!p.wasOnGround) {
+          p.squashX = 1.18;
+          p.squashY = 0.84;
+          addBurst(p.x + p.w / 2, GROUND_Y - 2, "#cfc0ab", 6);
+        }
       }
     }
 
@@ -456,6 +483,58 @@
       if (p.slideTimer <= 0) {
         p.sliding = false;
       }
+    }
+
+    // 动作动画、弹性缩放、空翻、扬尘与暴走残影更新
+    if (p.onGround) {
+      p.runPhase += dt * (state.speed / 38);
+      p.dustTimer -= dt;
+      if (p.dustTimer <= 0) {
+        p.dustTimer = p.sliding ? 0.05 : 0.16;
+        state.particles.push({
+          x: p.x + 8,
+          y: GROUND_Y - 3,
+          vx: -state.speed * 0.35 - Math.random() * 40,
+          vy: -25 - Math.random() * 35,
+          r: p.sliding ? 4 + Math.random() * 3 : 2.5 + Math.random() * 2.5,
+          color: p.sliding ? "rgba(232, 221, 204, 0.85)" : "rgba(216, 203, 184, 0.72)",
+          life: p.sliding ? 0.32 : 0.24
+        });
+      }
+    }
+
+    p.squashX += (1 - p.squashX) * Math.min(1, dt * 14);
+    p.squashY += (1 - p.squashY) * Math.min(1, dt * 14);
+
+    if (p.flipAngle > 0) {
+      p.flipAngle += dt * 15;
+      if (p.flipAngle >= Math.PI * 2) {
+        p.flipAngle = 0;
+      }
+    }
+
+    if (state.sugarRushTimer > 0) {
+      p.trailTimer -= dt;
+      if (p.trailTimer <= 0) {
+        p.trailTimer = 0.045;
+        const curPose = p.slashTimer > 0
+          ? "slash"
+          : !p.onGround
+          ? "jump"
+          : p.sliding
+          ? "run1"
+          : Math.floor(p.runPhase / Math.PI) % 2 === 0
+          ? "run1"
+          : "run2";
+        p.trail.push({ x: p.x, y: p.y, pose: curPose });
+        if (p.trail.length > 3) p.trail.shift();
+      }
+      // 让残影稍微向后滞留产生拉丝速度感
+      p.trail.forEach((tr) => {
+        tr.x -= state.speed * dt * 0.28;
+      });
+    } else if (p.trail.length > 0) {
+      p.trail.length = 0;
     }
 
     // 玩家碰撞箱（滑铲时高度减半）
@@ -676,7 +755,7 @@
     GintamaSprites.drawBackground(ctx, WIDTH, HEIGHT, GROUND_Y, scrollX, sugarRush, rentRush, animTime);
 
     if (!state) {
-      // 菜单预览态绘制所选角色站立/小跑
+      // 菜单预览态绘制所选角色轻快奔跑
       GintamaSprites.drawCharacter(ctx, selectedChar, {
         x: 160,
         y: GROUND_Y - 76,
@@ -686,6 +765,10 @@
         sliding: false,
         slashTimer: 0,
         animTime,
+        runPhase: animTime * 8.5,
+        squashX: 1,
+        squashY: 1,
+        flipAngle: 0,
         sugarRush: false,
         invulnTimer: 0
       });
