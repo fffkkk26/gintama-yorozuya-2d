@@ -2,10 +2,13 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
-  const WIDTH = canvas.width;
-  const HEIGHT = canvas.height;
+  const WIDTH = 960;
+  const HEIGHT = 500;
   const GROUND_Y = 418;
   const BEST_KEY = "gintama_yorozuya_best_v1";
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = WIDTH * dpr;
+  canvas.height = HEIGHT * dpr;
 
   // HUD & UI 元素
   const hudHp = document.getElementById("hud-hp");
@@ -349,7 +352,11 @@
 
   function spawnItem() {
     const startX = WIDTH + 40;
-    const laneY = Math.random() < 0.5 ? GROUND_Y - 48 : GROUND_Y - 135;
+    let laneY = Math.random() < 0.5 ? GROUND_Y - 48 : GROUND_Y - 138;
+    const nearObs = state.obstacles.some((o) => o.x > WIDTH - 140);
+    if (nearObs && laneY > GROUND_Y - 90) {
+      laneY = GROUND_Y - 146;
+    }
     const r = Math.random();
     let type = "coin";
     let w = 28;
@@ -504,7 +511,7 @@
         state.score += pts;
         GintamaAudio.defuse();
         addBurst(obs.x + obs.w / 2, obs.y + obs.h / 2, "#ffbe0b", 12);
-        addPopup(obs.x, obs.y, `糖分粉粹 +${pts}!`, "#ffbe0b");
+        addPopup(obs.x, obs.y, `糖分粉碎 +${pts}!`, "#ffbe0b");
         continue;
       }
 
@@ -661,11 +668,12 @@
   }
 
   function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const scrollX = state ? state.scrollX : animTime * 110;
     const sugarRush = state ? state.sugarRushTimer > 0 : false;
     const rentRush = state ? state.rentRushTimer > 0 : false;
 
-    GintamaSprites.drawBackground(ctx, WIDTH, HEIGHT, GROUND_Y, scrollX, sugarRush, rentRush);
+    GintamaSprites.drawBackground(ctx, WIDTH, HEIGHT, GROUND_Y, scrollX, sugarRush, rentRush, animTime);
 
     if (!state) {
       // 菜单预览态绘制所选角色站立/小跑
@@ -728,11 +736,18 @@
       drawBanner(`⚠ 登势婆婆催房租中！撑住 ${state.rentRushTimer.toFixed(1)}s (得分 x2) ⚠`, "#e63946", "#ffffff");
     } else {
       ctx.save();
-      ctx.fillStyle = "rgba(30, 36, 48, 0.72)";
-      ctx.fillRect(14, 14, 154, 28);
+      ctx.fillStyle = "rgba(24, 30, 42, 0.76)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(14, 14, 156, 30, 8);
+      ctx.fill();
+      ctx.stroke();
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(`距离：${Math.floor(state.distance)} m`, 24, 33);
+      ctx.font = "bold 14px 'Microsoft YaHei', sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`距离：${Math.floor(state.distance)} m`, 26, 29);
       ctx.restore();
     }
   }

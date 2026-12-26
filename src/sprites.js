@@ -1,38 +1,123 @@
 (function (global) {
+  const CHAR_IDS = ["gintoki", "kagura", "shinpachi", "katsura"];
+  const charSprites = {};
+  CHAR_IDS.forEach((id) => {
+    const img = new Image();
+    const entry = { img, loaded: false };
+    img.onload = () => {
+      entry.loaded = true;
+    };
+    img.src = `assets/chars/${id}.png`;
+    charSprites[id] = entry;
+  });
+
+  const bgStreet = { img: new Image(), loaded: false };
+  bgStreet.img.onload = () => {
+    bgStreet.loaded = true;
+  };
+  bgStreet.img.src = "assets/bg/edo_street.jpg";
+
   function drawRoundedRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, r);
   }
 
+  function drawSlashArc(ctx, charId, slashTimer, sugarRush, originX, originY) {
+    if (slashTimer <= 0) return;
+    ctx.save();
+    const prog = 1 - slashTimer / 0.24;
+    const slashRadius = charId === "katsura" ? 72 : 58;
+    const mainColor = sugarRush
+      ? "rgba(255, 215, 0, 0.94)"
+      : charId === "katsura"
+      ? "rgba(58, 134, 255, 0.9)"
+      : charId === "kagura"
+      ? "rgba(217, 70, 239, 0.88)"
+      : "rgba(90, 169, 230, 0.9)";
+
+    ctx.strokeStyle = mainColor;
+    ctx.lineWidth = 12 * (1 - prog * 0.45);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(originX, originY, slashRadius, -Math.PI * 0.48, Math.PI * 0.36);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.lineWidth = 4 * (1 - prog * 0.4);
+    ctx.beginPath();
+    ctx.arc(originX, originY, slashRadius - 2, -Math.PI * 0.42, Math.PI * 0.3);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawCharacter(ctx, charId, state) {
     // state: { x, y, w, h, vy, onGround, sliding, slashTimer, animTime, sugarRush, invulnTimer }
-    const { x, y, w, h, onGround, sliding, slashTimer, animTime, sugarRush, invulnTimer } = state;
+    const { x, y, w, h, vy = 0, onGround, sliding, slashTimer, animTime, sugarRush, invulnTimer } = state;
 
+    ctx.save();
     if (invulnTimer > 0 && Math.floor(invulnTimer * 16) % 2 === 0 && !sugarRush) {
       ctx.globalAlpha = 0.45;
     }
 
-    ctx.save();
     const cx = x + w / 2;
     const bottomY = y + h;
+
+    // 地面脚底阴影
+    if (onGround) {
+      ctx.save();
+      ctx.fillStyle = "rgba(20, 26, 36, 0.25)";
+      ctx.beginPath();
+      ctx.ellipse(cx + (sliding ? 6 : 0), bottomY + 1, sliding ? 34 : 24, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // 糖分暴走光环
     if (sugarRush) {
       ctx.save();
       const pulse = 1 + Math.sin(animTime * 22) * 0.08;
-      const grad = ctx.createRadialGradient(cx, y + h * 0.5, 10, cx, y + h * 0.5, 58 * pulse);
-      grad.addColorStop(0, "rgba(255, 215, 0, 0.55)");
-      grad.addColorStop(0.6, "rgba(255, 77, 109, 0.32)");
+      const grad = ctx.createRadialGradient(cx, y + h * 0.5, 10, cx, y + h * 0.5, 62 * pulse);
+      grad.addColorStop(0, "rgba(255, 215, 0, 0.58)");
+      grad.addColorStop(0.6, "rgba(255, 77, 109, 0.34)");
       grad.addColorStop(1, "rgba(255, 77, 109, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(cx, y + h * 0.5, 58 * pulse, 0, Math.PI * 2);
+      ctx.arc(cx, y + h * 0.5, 62 * pulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 滑铲压扁或跑步上下律动
-    const bob = onGround && !sliding ? Math.sin(animTime * 18) * 3 : 0;
+    const bob = onGround && !sliding ? Math.sin(animTime * 18) * 3.5 : 0;
+    const spriteEntry = charSprites[charId];
+
+    if (spriteEntry && spriteEntry.loaded) {
+      ctx.save();
+      ctx.translate(cx, bottomY);
+      if (sliding) {
+        ctx.rotate(-0.42);
+        ctx.scale(1.08, 0.64);
+      } else if (!onGround) {
+        const airTilt = Math.max(-0.14, Math.min(0.16, vy * 0.0002));
+        ctx.rotate(airTilt);
+      } else {
+        ctx.translate(0, bob);
+        ctx.rotate(Math.sin(animTime * 18) * 0.04 + 0.03);
+      }
+
+      const img = spriteEntry.img;
+      const drawH = 92;
+      const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+      if (slashTimer > 0) {
+        ctx.rotate(0.12 * (slashTimer / 0.24));
+      }
+      ctx.drawImage(img, -drawW * 0.48, -drawH + 3, drawW, drawH);
+      drawSlashArc(ctx, charId, slashTimer, sugarRush, 18, -36);
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // 滑铲压扁或跑步上下律动（未加载图片时的矢量兜底）
     ctx.translate(cx, bottomY);
     if (sliding) {
       ctx.rotate(-0.42);
@@ -166,13 +251,24 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // 死鱼眼
+      // 死鱼眼 + 眉鼻嘴
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, -2, 10, 5);
       ctx.fillStyle = "#1e2430";
-      ctx.fillRect(1, -2, 8, 2);
+      ctx.fillRect(0, -3, 10, 2);
       ctx.fillStyle = "#b91c1c";
       ctx.beginPath();
-      ctx.arc(5, 2, 2.2, 0, Math.PI * 2);
+      ctx.arc(5.5, 1, 2.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#1e2430";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(10, 4);
+      ctx.lineTo(12, 6);
+      ctx.moveTo(4, 9);
+      ctx.quadraticCurveTo(8, 11, 11, 8.5);
+      ctx.stroke();
+      ctx.lineWidth = 2;
     } else if (charId === "kagura") {
       // 橘红发 + 标志性双丸子头
       ctx.fillStyle = "#e76f51";
@@ -187,10 +283,22 @@
       ctx.arc(11, -15, 6.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // 蓝眼睛
+      // 蓝眼睛 + 元气笑脸
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(6, 0, 4.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#219ebc";
       ctx.beginPath();
-      ctx.arc(6, 1, 3, 0, Math.PI * 2);
+      ctx.arc(6.5, 0.5, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(7.4, -0.6, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e63946";
+      ctx.beginPath();
+      ctx.arc(6.5, 7, 3.2, 0, Math.PI);
       ctx.fill();
     } else if (charId === "shinpachi") {
       // 深棕短发 + 闪亮眼镜本体
@@ -216,7 +324,14 @@
       ctx.moveTo(11, -2);
       ctx.lineTo(16, 1);
       ctx.stroke();
+      // 吐槽大嘴
+      ctx.fillStyle = "#d62828";
       ctx.strokeStyle = "#1e2430";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(7, 8, 4, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.lineWidth = 2;
     } else if (charId === "katsura") {
       // 桂小太郎黑长直发 + 刘海
@@ -229,12 +344,21 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // 坚毅正经眼
+      // 坚毅正经眼 + 剑眉 + 嘴
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(2, -2, 8, 4);
       ctx.fillStyle = "#1e2430";
       ctx.beginPath();
-      ctx.arc(6, 0, 2.6, 0, Math.PI * 2);
+      ctx.arc(6.5, 0, 2.3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillRect(2, -5, 9, 2);
+      ctx.fillRect(1, -5, 10, 2);
+      ctx.strokeStyle = "#1e2430";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(4, 8);
+      ctx.lineTo(10, 8);
+      ctx.stroke();
+      ctx.lineWidth = 2;
     }
 
     ctx.restore();
@@ -276,26 +400,10 @@
     ctx.restore();
 
     // 挥砍弧形刀光
-    if (slashing) {
-      ctx.save();
-      const prog = 1 - slashTimer / 0.24;
-      const slashRadius = charId === "katsura" ? 68 : 56;
-      ctx.strokeStyle = sugarRush
-        ? "rgba(255, 215, 0, 0.92)"
-        : charId === "katsura"
-        ? "rgba(58, 134, 255, 0.88)"
-        : "rgba(90, 169, 230, 0.88)";
-      ctx.lineWidth = 10 * (1 - prog * 0.5);
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(14, -26, slashRadius, -Math.PI * 0.45, Math.PI * 0.35);
-      ctx.stroke();
-      ctx.restore();
-    }
+    drawSlashArc(ctx, charId, slashTimer, sugarRush, 14, -26);
 
     ctx.restore(); // body
     ctx.restore();
-    ctx.globalAlpha = 1;
   }
 
   function drawObstacle(ctx, obs, animTime) {
@@ -567,111 +675,172 @@
     ctx.restore();
   }
 
-  function drawBackground(ctx, width, height, groundY, scrollX, sugarRush, rentRush) {
+  function drawBackground(ctx, width, height, groundY, scrollX, sugarRush, rentRush, animTime = 0) {
+    ctx.save();
+
     // 1. 天空渐变
     const sky = ctx.createLinearGradient(0, 0, 0, groundY);
     if (sugarRush) {
       sky.addColorStop(0, "#ff595e");
       sky.addColorStop(1, "#ffca3a");
     } else if (rentRush) {
-      sky.addColorStop(0, "#590d22");
-      sky.addColorStop(1, "#c9184a");
+      sky.addColorStop(0, "#4a0819");
+      sky.addColorStop(1, "#b5173e");
     } else {
-      sky.addColorStop(0, "#7ec8e3");
-      sky.addColorStop(1, "#f1faee");
+      sky.addColorStop(0, "#6cc0e5");
+      sky.addColorStop(1, "#eef8fb");
     }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, groundY);
 
-    // 2. 远景江户终端塔（天人宇宙港）与富士山剪影
-    ctx.save();
-    ctx.fillStyle = sugarRush ? "rgba(255,255,255,0.22)" : "rgba(100, 130, 165, 0.25)";
-    const farShift = (scrollX * 0.12) % width;
+    // 2. 远景江户云朵与天人飞船剪影（仅底色兜底及天人飞船点缀）
+    const farShift = (scrollX * 0.09) % width;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
     for (let rep = 0; rep < 2; rep++) {
       const ox = rep * width - farShift;
-      // 终端高塔
-      ctx.fillRect(ox + 680, groundY - 250, 34, 250);
       ctx.beginPath();
-      ctx.arc(ox + 697, groundY - 255, 22, 0, Math.PI * 2);
-      ctx.fill();
-      // 远山
-      ctx.beginPath();
-      ctx.moveTo(ox + 80, groundY);
-      ctx.lineTo(ox + 210, groundY - 125);
-      ctx.lineTo(ox + 340, groundY);
+      ctx.ellipse(ox + 180, 72, 54, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(ox + 215, 65, 36, 15, 0, 0, Math.PI * 2);
+      ctx.ellipse(ox + 560, 52, 60, 17, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
 
-    // 3. 中景江户屋檐、万事屋看板 & 阿姆斯特朗炮雪雕彩蛋
-    const midTile = 480;
-    const midShift = (scrollX * 0.45) % midTile;
-    for (let tx = -midShift; tx < width + midTile; tx += midTile) {
-      // 木屋轮廓
-      ctx.fillStyle = "#c9b393";
-      ctx.fillRect(tx + 20, groundY - 140, 190, 140);
-      ctx.fillStyle = "#4a5759";
-      ctx.beginPath();
-      ctx.moveTo(tx + 8, groundY - 140);
-      ctx.lineTo(tx + 115, groundY - 182);
-      ctx.lineTo(tx + 222, groundY - 140);
-      ctx.closePath();
-      ctx.fill();
-      // 「万事屋」小木牌
-      ctx.fillStyle = "#fffdf7";
-      ctx.fillRect(tx + 55, groundY - 120, 70, 30);
-      ctx.strokeStyle = "#7b4f2b";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(tx + 55, groundY - 120, 70, 30);
-      ctx.fillStyle = "#1e2430";
-      ctx.font = "bold 12px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("万事屋銀", tx + 90, groundY - 101);
+    // 3. 中景江户歌舞伎町卡通插画无缝卷动（含万事屋木楼、团子屋、居酒屋、樱花树、富士山与终端塔）
+    if (bgStreet.loaded) {
+      const tileW = bgStreet.img.naturalWidth;
+      const midShift = (scrollX * 0.36) % tileW;
+      for (let tx = -midShift; tx < width + tileW; tx += tileW) {
+        ctx.drawImage(bgStreet.img, Math.floor(tx), 0, tileW + 1, groundY);
+      }
 
-      // 隔壁团子屋/雪雕彩蛋
-      ctx.fillStyle = "#d8c4a6";
-      ctx.fillRect(tx + 250, groundY - 110, 150, 110);
-      ctx.fillStyle = "#5c677d";
-      ctx.fillRect(tx + 240, groundY - 122, 170, 15);
-      // 传说中的雪雕（高还原度！）
-      ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.beginPath();
-      ctx.arc(tx + 432, groundY - 8, 9, 0, Math.PI * 2);
-      ctx.arc(tx + 450, groundY - 8, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(tx + 436, groundY - 40, 10, 34);
-    }
-
-    // 4. 糖分暴走速度线
-    if (sugarRush) {
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 10; i++) {
-        const ly = 35 + i * 38;
-        const lx = ((scrollX * 2.5 + i * 130) % (width + 160)) - 120;
+      // 状态氛围叠色
+      if (rentRush) {
+        ctx.fillStyle = "rgba(185, 16, 48, 0.28)";
+        ctx.fillRect(0, 0, width, groundY);
+      } else if (sugarRush) {
+        ctx.fillStyle = "rgba(255, 204, 51, 0.18)";
+        ctx.fillRect(0, 0, width, groundY);
+      }
+    } else {
+      // 未加载完成时的矢量江户屋檐兜底
+      const midTile = 480;
+      const midShift = (scrollX * 0.45) % midTile;
+      for (let tx = -midShift; tx < width + midTile; tx += midTile) {
+        ctx.fillStyle = "#c9b393";
+        ctx.fillRect(tx + 20, groundY - 140, 190, 140);
+        ctx.fillStyle = "#4a5759";
         ctx.beginPath();
-        ctx.moveTo(width - lx, ly);
-        ctx.lineTo(width - lx + 80, ly);
-        ctx.stroke();
+        ctx.moveTo(tx + 8, groundY - 140);
+        ctx.lineTo(tx + 115, groundY - 182);
+        ctx.lineTo(tx + 222, groundY - 140);
+        ctx.closePath();
+        ctx.fill();
       }
     }
 
-    // 5. 江户石板路面
-    ctx.fillStyle = "#8d7b68";
-    ctx.fillRect(0, groundY, width, height - groundY);
-    ctx.fillStyle = "#6c584c";
-    ctx.fillRect(0, groundY, width, 6);
+    // 天人飞船远景巡航剪影
+    const shipX = width - ((animTime * 42 + scrollX * 0.06) % (width + 260)) + 130;
+    const shipY = 58 + Math.sin(animTime * 1.4) * 6;
+    ctx.save();
+    ctx.fillStyle = rentRush ? "rgba(255, 220, 220, 0.5)" : "rgba(42, 62, 92, 0.32)";
+    ctx.beginPath();
+    ctx.ellipse(shipX, shipY, 26, 7, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(shipX - 3, shipY - 5, 11, 5, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    const tileW = 64;
+    // 4. 阿姆斯特朗回旋加速喷气式阿姆斯特朗炮雪雕彩蛋（路边中前景视差）
+    const eggTile = 920;
+    const eggShift = (scrollX * 0.68) % eggTile;
+    for (let ex = 520 - eggShift; ex < width + 100; ex += eggTile) {
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "rgba(120, 140, 170, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex, groundY - 8, 9, 0, Math.PI * 2);
+      ctx.arc(ex + 18, groundY - 8, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      drawRoundedRect(ctx, ex + 4, groundY - 40, 10, 34, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. 飘落樱花花瓣
+    ctx.save();
+    for (let i = 0; i < 16; i++) {
+      const px = ((width + 80) - ((animTime * (55 + (i % 4) * 14) + scrollX * 0.55 + i * 97) % (width + 80)));
+      const py = ((animTime * (28 + (i % 3) * 10) + i * 53) % (groundY - 12));
+      const rot = animTime * 2.2 + i;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.fillStyle = i % 2 === 0 ? "rgba(255, 183, 206, 0.88)" : "rgba(255, 214, 228, 0.85)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5, 2.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 6. 糖分暴走速度线 & 催租红色警示暗角
+    if (sugarRush) {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 10; i++) {
+        const ly = 32 + i * 38;
+        const lx = ((scrollX * 2.5 + i * 130) % (width + 160)) - 120;
+        ctx.beginPath();
+        ctx.moveTo(width - lx, ly);
+        ctx.lineTo(width - lx + 86, ly);
+        ctx.stroke();
+      }
+    } else if (rentRush) {
+      const pulseAlpha = 0.14 + Math.abs(Math.sin(animTime * 6)) * 0.16;
+      const vig = ctx.createRadialGradient(width / 2, groundY / 2, width * 0.25, width / 2, groundY / 2, width * 0.62);
+      vig.addColorStop(0, "rgba(230, 57, 70, 0)");
+      vig.addColorStop(1, `rgba(214, 40, 40, ${pulseAlpha.toFixed(2)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, groundY);
+    }
+
+    // 7. 江户石板路面（带路缘高光与透视砖缝）
+    const roadGrad = ctx.createLinearGradient(0, groundY, 0, height);
+    roadGrad.addColorStop(0, "#9c8974");
+    roadGrad.addColorStop(0.25, "#877461");
+    roadGrad.addColorStop(1, "#6f5d4d");
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(0, groundY, width, height - groundY);
+
+    // 路缘石边线
+    ctx.fillStyle = "#56473b";
+    ctx.fillRect(0, groundY, width, 6);
+    ctx.fillStyle = "#b5a38d";
+    ctx.fillRect(0, groundY + 6, width, 3);
+
+    const tileW = 68;
     const roadShift = scrollX % tileW;
-    ctx.strokeStyle = "#776656";
+    ctx.strokeStyle = "#69584a";
     ctx.lineWidth = 2;
     for (let rx = -roadShift; rx < width + tileW; rx += tileW) {
       ctx.beginPath();
-      ctx.moveTo(rx, groundY + 6);
-      ctx.lineTo(rx - 14, height);
+      ctx.moveTo(rx, groundY + 9);
+      ctx.lineTo(rx - 16, height);
       ctx.stroke();
     }
+    // 中间横砖缝
+    ctx.strokeStyle = "rgba(86, 71, 59, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY + 38);
+    ctx.lineTo(width, groundY + 38);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   global.GintamaSprites = {
