@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>万事屋大暴走：江户交租大作战 | 银魂同人小游戏 (2D版)</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:," / />
+</head>
+<body>
+  <div class="edo-wrapper">
+    <!-- 顶部江户木牌看板 -->
+    <header class="top-signboard">
+      <div class="brand-badge">
+        <span class="kanji-title">銀魂</span>
+        <div class="title-texts">
+          <h1>万事屋大暴走：交房租大作战</h1>
+          <p class="subtitle">只要有糖分和 Jump，江户的麻烦全都能一刀两断！</p>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill hp-pill">
+          <span class="stat-label">体力</span>
+          <span id="hud-hp" class="stat-value">❤️❤️❤️</span>
+        </div>
+        <div class="stat-pill sugar-pill">
+          <span class="stat-label">糖分 <small id="hud-sugar-pct">0%</small></span>
+          <div class="sugar-bar-bg">
+            <div id="hud-sugar-fill" class="sugar-bar-fill"></div>
+          </div>
+        </div>
+        <div class="stat-pill score-pill">
+          <span class="stat-label">委托金</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill best-pill">
+          <span class="stat-label">最高纪录</span>
+          <span id="hud-best" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-sound" class="wood-btn" title="静音/开启音效 (M)">🔊 音效</button>
+        <button id="btn-pause" class="wood-btn" title="暂停/继续 (P)">⏸ 暂停</button>
+      </div>
+    </header>
+
+    <!-- 吐槽弹幕条 -->
+    <div class="tsukkomi-bar">
+      <span class="tsukkomi-tag">万事屋吐槽</span>
+      <span id="tsukkomi-text" class="tsukkomi-text">「房租又到期了！快出门接委托去，别在被窝里看 Jump 了！」</span>
+      <span id="combo-badge" class="combo-badge hidden">COMBO x0</span>
+    </div>
+
+    <!-- 主游戏画布区域 -->
+    <main class="stage-container">
+      <canvas id="game-canvas" width="960" height="500"></canvas>
+
+      <!-- 开局 / 角色选择遮罩 -->
+      <div id="overlay-start" class="overlay-panel">
+        <div class="scroll-card">
+          <div class="ribbon">江户町 · 万事屋阿银出品</div>
+          <h2>选择出战角色</h2>
+          <div id="char-grid" class="char-grid">
+            <button class="char-card selected" data-char="gintoki">
+              <div class="char-avatar gintoki-bg">銀</div>
+              <div class="char-name">坂田银时</div>
+              <div class="char-trait">武器：洞爷湖木刀<br />糖分积攒 +20%，暴走更久</div>
+            </button>
+            <button class="char-card" data-char="kagura">
+              <div class="char-avatar kagura-bg">神</div>
+              <div class="char-name">神乐</div>
+              <div class="char-trait">武器：紫阳伞<br />夜兔跳更高，伞面可护身</div>
+            </button>
+            <button class="char-card" data-char="shinpachi">
+              <div class="char-avatar shinpachi-bg">八</div>
+              <div class="char-name">志村新八</div>
+              <div class="char-trait">本体：眼镜<br />吐槽连击得分 +25%</div>
+            </button>
+            <button class="char-card" data-char="katsura">
+              <div class="char-avatar katsura-bg">桂</div>
+              <div class="char-name">桂小太郎</div>
+              <div class="char-trait">「不是假发，是桂！」<br />刀光范围更大，拆弹 +150 分</div>
+            </button>
+          </div>
+
+          <div class="tips-row">
+            <span><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> 二段跳</span>
+            <span><kbd>S</kbd> / <kbd>↓</kbd> 滑铲</span>
+            <span><kbd>J</kbd> / <kbd>Z</kbd> / <kbd>左键</kbd> 挥刀劈炸弹</span>
+            <span><kbd>E</kbd> 满糖释放「糖分暴走」</span>
+          </div>
+
+          <button id="btn-start" class="primary-cta">立刻出门赚房租！</button>
+        </div>
+      </div>
+
+      <!-- 暂停遮罩 -->
+      <div id="overlay-pause" class="overlay-panel hidden">
+        <div class="scroll-card compact">
+          <h2>中场休息 · 喝口草莓牛奶</h2>
+          <p>登势婆婆正在楼下数房租，可别偷懒太久……</p>
+          <div class="overlay-btns">
+            <button id="btn-resume" class="primary-cta">继续狂奔 (P)</button>
+            <button id="btn-back-menu" class="wood-btn big">返回选人</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 结算遮罩 -->
+      <div id="overlay-gameover" class="overlay-panel hidden">
+        <div class="scroll-card compact">
+          <div class="ribbon danger">委托失败 · 房租凉了</div>
+          <h2 id="gameover-title">被抬回万事屋了……</h2>
+          <p id="gameover-quote" class="gameover-quote">「喂！谁把阿妙的鸡蛋烧塞我嘴里的！？」</p>
+          <div class="result-grid">
+            <div class="result-item">
+              <span>本次委托金</span>
+              <strong id="res-score">0</strong>
+            </div>
+            <div class="result-item">
+              <span>奔跑距离</span>
+              <strong id="res-dist">0 m</strong>
+            </div>
+            <div class="result-item">
+              <span>劈飞炸弹</span>
+              <strong id="res-defused">0 个</strong>
+            </div>
+            <div class="result-item">
+              <span>最高纪录</span>
+              <strong id="res-best">0</strong>
+            </div>
+          </div>
+          <div class="overlay-btns">
+            <button id="btn-retry" class="primary-cta">再来一局 (Enter)</button>
+            <button id="btn-change-char" class="wood-btn big">换人出战</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 底部快捷操作栏（适配鼠标点击与触屏） -->
+    <footer class="controls-dock">
+      <div class="touch-controls">
+        <button id="ctrl-jump" class="action-pad jump">⬆ 跳跃 / 二段跳 (Space)</button>
+        <button id="ctrl-slide" class="action-pad slide">⬇ 滑铲躲避 (S)</button>
+        <button id="ctrl-slash" class="action-pad slash">⚔ 挥刀劈飞 (J)</button>
+        <button id="ctrl-sugar" class="action-pad sugar" disabled>🍓 糖分暴走 (E)</button>
+      </div>
+      <div class="legend-note">
+        提示：<strong>黑焦煎蛋</strong>不能用刀劈，请跳过去；<strong>假发的炸弹 / JUST WE / 炮弹</strong>可以用刀反击赚高分！
+      </div>
+    </footer>
+  </div>
+
+  <script src="src/audio.js"></script>
+  <script src="src/sprites.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
