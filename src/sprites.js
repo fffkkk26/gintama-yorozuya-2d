@@ -498,19 +498,54 @@
 
   function drawFlowingBackHair(ctx, animTime, clothWave) {
     ctx.save();
-    ctx.fillStyle = "#1c1f28";
+    const w1 = Math.sin(animTime * 14) * 3.0 + clothWave * 7;
+    const w2 = Math.cos(animTime * 12 + 0.8) * 3.4 + clothWave * 8;
+    const w3 = Math.sin(animTime * 11 + 1.9) * 2.6 + clothWave * 6;
+
+    // 底层深色阴影发幕（贴合耳后向背心飘垂）
+    ctx.fillStyle = "#1b1b1c";
     ctx.strokeStyle = LINE_COLOR;
-    ctx.lineWidth = 2.2;
-    const w1 = Math.sin(animTime * 15) * 4 + clothWave * 10;
-    const w2 = Math.cos(animTime * 13) * 3.5 + clothWave * 8;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.moveTo(-4, -27);
-    ctx.quadraticCurveTo(-20 - clothWave * 10, -20 + w1 * 0.4, -34 - Math.abs(clothWave) * 8, -9 + w1);
-    ctx.lineTo(-22 - clothWave * 6, -7 + w2 * 0.5);
-    ctx.lineTo(-30 - Math.abs(clothWave) * 5, 1 + w2);
-    ctx.quadraticCurveTo(-15, -2, -5, -8);
+    ctx.moveTo(-10, -24);
+    ctx.bezierCurveTo(-18, -10, -24 - clothWave * 5, 8 + w3 * 0.4, -33 - Math.abs(clothWave) * 5, 22 + w3);
+    ctx.bezierCurveTo(-22 - clothWave * 3, 20 + w3 * 0.6, -14, 12 + w3 * 0.25, -4, -1);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
+    // 主层乌黑顺滑长直发（沿后脑勺圆弧切线顺势垂落，柔顺 S 形长发梢）
+    ctx.fillStyle = "#313231";
+    ctx.beginPath();
+    ctx.moveTo(-9, -37);
+    // 先沿后脑勺切线顺滑向下包裹，再做凹弧飘向远端长发尖
+    ctx.bezierCurveTo(-18, -32, -20, -18, -45 - Math.abs(clothWave) * 7, 1 + w1);
+    ctx.bezierCurveTo(-36 - clothWave * 4, 3 + w1 * 0.7, -30 - clothWave * 3, 3 + w1 * 0.5, -26 - clothWave * 3, 2 + w2 * 0.3);
+    // 中层修长发缕
+    ctx.bezierCurveTo(-32 - clothWave * 4, 6 + w2 * 0.5, -37 - Math.abs(clothWave) * 6, 10 + w2, -41 - Math.abs(clothWave) * 6, 14 + w2);
+    ctx.bezierCurveTo(-32 - clothWave * 4, 14 + w2 * 0.7, -26 - clothWave * 3, 12 + w2 * 0.4, -22 - clothWave * 3, 10 + w3 * 0.3);
+    // 下层柔顺发尾收拢回颈后
+    ctx.bezierCurveTo(-26 - clothWave * 4, 14 + w3 * 0.55, -29 - Math.abs(clothWave) * 4, 17 + w3, -32 - Math.abs(clothWave) * 4, 21 + w3);
+    ctx.bezierCurveTo(-20, 17 + w3 * 0.4, -12, 8, -5, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 顺直发丝质感高光弧线与轻细发缝
+    ctx.strokeStyle = "#484948";
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(-14, -26);
+    ctx.quadraticCurveTo(-21 - clothWave * 3, -14 + w1 * 0.3, -36 - Math.abs(clothWave) * 4, 0 + w1 * 0.65);
+    ctx.moveTo(-14, -15);
+    ctx.quadraticCurveTo(-21 - clothWave * 3, -3 + w2 * 0.35, -33 - Math.abs(clothWave) * 4, 10 + w2 * 0.7);
+    ctx.stroke();
+
+    ctx.strokeStyle = LINE_COLOR;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-17, -15);
+    ctx.quadraticCurveTo(-24 - clothWave * 3, -6 + w1 * 0.35, -31 - Math.abs(clothWave) * 4, 2 + w1 * 0.6);
     ctx.stroke();
     ctx.restore();
   }
@@ -702,10 +737,12 @@
     // 髋部原点
     ctx.translate(0, pose.hipY);
 
-    // 1. 后层飘动长发（桂）
+    // 1. 后层飘动长发（桂：与头部完全同一骨骼原点与旋转，确保任何动作下紧贴后脑勺无缝衔接）
     if (style.hairFlow) {
       ctx.save();
-      ctx.rotate(pose.torsoLean * 0.6);
+      ctx.rotate(pose.torsoLean);
+      ctx.translate(1, -24);
+      ctx.rotate(pose.headTilt);
       drawFlowingBackHair(ctx, animTime, pose.clothWave);
       ctx.restore();
     }
