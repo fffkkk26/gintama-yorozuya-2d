@@ -487,10 +487,10 @@
 
     // 动作动画、弹性缩放、空翻、扬尘与暴走残影更新
     if (p.onGround) {
-      p.runPhase += dt * (state.speed / 38);
+      p.runPhase += dt * (state.speed / 30);
       p.dustTimer -= dt;
       if (p.dustTimer <= 0) {
-        p.dustTimer = p.sliding ? 0.05 : 0.16;
+        p.dustTimer = p.sliding ? 0.05 : 0.14;
         state.particles.push({
           x: p.x + 8,
           y: GROUND_Y - 3,
@@ -517,16 +517,16 @@
       p.trailTimer -= dt;
       if (p.trailTimer <= 0) {
         p.trailTimer = 0.045;
-        const curPose = p.slashTimer > 0
-          ? "slash"
-          : !p.onGround
-          ? "jump"
-          : p.sliding
-          ? "run1"
-          : Math.floor(p.runPhase / Math.PI) % 2 === 0
-          ? "run1"
-          : "run2";
-        p.trail.push({ x: p.x, y: p.y, pose: curPose });
+        p.trail.push({
+          x: p.x,
+          y: p.y,
+          vy: p.vy,
+          onGround: p.onGround,
+          sliding: p.sliding,
+          slashTimer: p.slashTimer,
+          runPhase: p.runPhase,
+          flipAngle: p.flipAngle
+        });
         if (p.trail.length > 3) p.trail.shift();
       }
       // 让残影稍微向后滞留产生拉丝速度感
@@ -765,7 +765,7 @@
         sliding: false,
         slashTimer: 0,
         animTime,
-        runPhase: animTime * 8.5,
+        runPhase: animTime * 11,
         squashX: 1,
         squashY: 1,
         flipAngle: 0,

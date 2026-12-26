@@ -1,56 +1,103 @@
 (function (global) {
   const CHAR_IDS = ["gintoki", "kagura", "shinpachi", "katsura"];
-  const POSES = ["run1", "run2", "jump", "slash"];
-  const CHAR_ANCHORS = {
-    gintoki: { run1: 0.457, run2: 0.629, jump: 0.531, slash: 0.448, default: 0.48 },
-    kagura: { run1: 0.555, run2: 0.576, jump: 0.553, slash: 0.439, default: 0.52 },
-    shinpachi: { run1: 0.61, run2: 0.453, jump: 0.524, slash: 0.424, default: 0.50 },
-    katsura: { run1: 0.55, run2: 0.478, jump: 0.601, slash: 0.461, default: 0.50 }
+  const HEAD_EXPRS = ["run", "jump", "slash"];
+  const LINE_COLOR = "#1b1f2a";
+  const SKIN_COLOR = "#ffe2c6";
+  const SKIN_SHADOW = "#f2c4a0";
+
+  const CHAR_STYLES = {
+    gintoki: {
+      torsoTop: "#252932",
+      torsoTrim: "#d62828",
+      outerKimono: "#f4f7fb",
+      kimonoShade: "#d9e2ec",
+      waveBlue: "#3b82f6",
+      sash: "#c1121f",
+      pants: "#232730",
+      pantsShade: "#161920",
+      shoe: "#252932",
+      sole: "#94a3b8",
+      sleeveColor: "#252932",
+      sleeveCuff: "#d62828",
+      frontSleeveColor: "#f4f7fb",
+      frontSleeveTrim: "#3b82f6",
+      weapon: "bokuto",
+      hairFlow: false
+    },
+    kagura: {
+      torsoTop: "#d61c34",
+      torsoShade: "#a91428",
+      torsoTrim: "#f4c44e",
+      pants: "#252932",
+      legSkin: SKIN_COLOR,
+      sock: "#f8fafc",
+      shoe: "#f8fafc",
+      sole: "#94a3b8",
+      sleeveColor: "#d61c34",
+      sleeveCuff: "#f4c44e",
+      frontSleeveColor: "#d61c34",
+      frontSleeveTrim: "#f4c44e",
+      weapon: "umbrella",
+      hairFlow: false
+    },
+    shinpachi: {
+      torsoTop: "#f5f7fa",
+      torsoShade: "#dce3ec",
+      torsoTrim: "#cbd5e1",
+      pants: "#24354d",
+      pantsShade: "#1a2739",
+      sash: "#1e293b",
+      shoe: "#f8fafc",
+      sandal: "#c8a97e",
+      sandalStrap: "#1e293b",
+      sleeveColor: "#f5f7fa",
+      sleeveCuff: "#dce3ec",
+      frontSleeveColor: "#f5f7fa",
+      frontSleeveTrim: "#dce3ec",
+      weapon: "bokken",
+      hairFlow: false
+    },
+    katsura: {
+      torsoTop: "#2b6e82",
+      torsoShade: "#1f5262",
+      torsoTrim: "#ffffff",
+      sash: "#d4a342",
+      pants: "#22324a",
+      pantsShade: "#172336",
+      shoe: "#f8fafc",
+      sandal: "#c8a97e",
+      sandalStrap: "#2b6e82",
+      sleeveColor: "#2b6e82",
+      sleeveCuff: "#1f5262",
+      frontSleeveColor: "#2b6e82",
+      frontSleeveTrim: "#1f5262",
+      weapon: "katana",
+      hairFlow: true
+    }
   };
 
-  const charSprites = {};
-  const charPoses = {};
+  const charHeads = {};
+  const charFallbackSprites = {};
   CHAR_IDS.forEach((id) => {
-    const img = new Image();
-    const entry = { img, loaded: false };
-    img.onload = () => {
-      entry.loaded = true;
+    const fbImg = new Image();
+    const fbEntry = { img: fbImg, loaded: false };
+    fbImg.onload = () => {
+      fbEntry.loaded = true;
     };
-    img.src = `assets/chars/${id}.png`;
-    charSprites[id] = entry;
+    fbImg.src = `assets/chars/${id}.png`;
+    charFallbackSprites[id] = fbEntry;
 
-    charPoses[id] = {};
-    POSES.forEach((pose) => {
-      const pImg = new Image();
-      const pEntry = { img: pImg, loaded: false };
-      pImg.onload = () => {
-        pEntry.loaded = true;
+    charHeads[id] = {};
+    HEAD_EXPRS.forEach((expr) => {
+      const hImg = new Image();
+      const hEntry = { img: hImg, loaded: false };
+      hImg.onload = () => {
+        hEntry.loaded = true;
       };
-      pImg.src = `assets/chars/${id}_${pose}.png`;
-      charPoses[id][pose] = pEntry;
+      hImg.src = `assets/chars/${id}_head_${expr}.png`;
+      charHeads[id][expr] = hEntry;
     });
   });
-
-  function resolvePoseSprite(charId, poseName) {
-    const poseEntry = charPoses[charId] && charPoses[charId][poseName];
-    const anchors = CHAR_ANCHORS[charId] || {};
-    if (poseEntry && poseEntry.loaded) {
-      return {
-        img: poseEntry.img,
-        anchorX: anchors[poseName] || 0.5,
-        pose: poseName
-      };
-    }
-    const fallback = charSprites[charId];
-    if (fallback && fallback.loaded) {
-      return {
-        img: fallback.img,
-        anchorX: anchors.default || 0.5,
-        pose: "default"
-      };
-    }
-    return null;
-  }
 
   const bgStreet = { img: new Image(), loaded: false };
   bgStreet.img.onload = () => {
@@ -67,7 +114,7 @@
     if (slashTimer <= 0) return;
     ctx.save();
     const prog = 1 - slashTimer / 0.24;
-    const slashRadius = charId === "katsura" ? 72 : 58;
+    const slashRadius = charId === "katsura" ? 74 : 60;
     const mainColor = sugarRush
       ? "rgba(255, 215, 0, 0.94)"
       : charId === "katsura"
@@ -77,17 +124,647 @@
       : "rgba(90, 169, 230, 0.9)";
 
     ctx.strokeStyle = mainColor;
-    ctx.lineWidth = 12 * (1 - prog * 0.45);
+    ctx.lineWidth = 13 * (1 - prog * 0.45);
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(originX, originY, slashRadius, -Math.PI * 0.48, Math.PI * 0.36);
+    ctx.arc(originX, originY, slashRadius, -Math.PI * 0.52, Math.PI * 0.38);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-    ctx.lineWidth = 4 * (1 - prog * 0.4);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+    ctx.lineWidth = 4.5 * (1 - prog * 0.4);
     ctx.beginPath();
-    ctx.arc(originX, originY, slashRadius - 2, -Math.PI * 0.42, Math.PI * 0.3);
+    ctx.arc(originX, originY, slashRadius - 2, -Math.PI * 0.45, Math.PI * 0.32);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  function solveRunLeg(phase) {
+    const s = Math.sin(phase);
+    const c = Math.cos(phase);
+    // s < 0: 向前抬腿迈步; s > 0: 向后蹬地并大力屈膝抬脚跟
+    const thighA = s < 0 ? s * 0.82 : s * 0.72;
+    const kneeBend = s > 0 ? 0.25 + s * 1.12 : 0.24 + Math.max(0, c) * 0.32;
+    const footA = s > 0 ? 0.15 : -0.18;
+    return { thighA, kneeBend, footA };
+  }
+
+  function computePose(charId, state) {
+    const {
+      vy = 0,
+      onGround = true,
+      sliding = false,
+      slashTimer = 0,
+      animTime = 0,
+      invulnTimer = 0,
+      runPhase = animTime * 11
+    } = state;
+
+    let hipY = -24;
+    let torsoLean = 0.14;
+    let headTilt = -0.06;
+    let headExpr = "run";
+    let clothWave = Math.sin(runPhase) * 0.22 + Math.sin(animTime * 9) * 0.08;
+
+    let legBack = solveRunLeg(runPhase + Math.PI);
+    let legFront = solveRunLeg(runPhase);
+
+    // 双臂与腿反相大幅摆动
+    const armPhase = Math.sin(runPhase);
+    let armBack = {
+      shoulderA: -0.25 + armPhase * 0.72,
+      elbowB: -0.78 - Math.max(0, -armPhase) * 0.3
+    };
+    let armFront = {
+      shoulderA: 0.18 - armPhase * 0.65,
+      elbowB: -0.68 + Math.max(0, armPhase) * 0.2,
+      weaponA: charId === "kagura" ? 0.95 : 0.55
+    };
+
+    if (!onGround) {
+      headExpr = "jump";
+      const rising = vy < 0;
+      hipY = -23;
+      torsoLean = rising ? 0.18 : 0.06;
+      headTilt = rising ? -0.12 : 0.06;
+      clothWave = (rising ? 0.48 : -0.35) + Math.sin(animTime * 16) * 0.12;
+      legFront = {
+        thighA: rising ? -0.95 : -0.58,
+        kneeBend: rising ? 1.15 : 0.42,
+        footA: 0.18
+      };
+      legBack = {
+        thighA: rising ? 0.48 : 0.18,
+        kneeBend: rising ? 0.72 : 0.85,
+        footA: 0.25
+      };
+      armBack = {
+        shoulderA: rising ? -1.45 : -0.95,
+        elbowB: -0.45
+      };
+      armFront = {
+        shoulderA: rising ? 0.42 : -0.35,
+        elbowB: -0.55,
+        weaponA: 0.65
+      };
+    } else if (sliding) {
+      // 真实伸腿贴地滑铲
+      hipY = -10;
+      torsoLean = -0.82;
+      headTilt = 0.72;
+      clothWave = 0.55 + Math.sin(animTime * 28) * 0.1;
+      legFront = { thighA: -1.36, kneeBend: 0.12, footA: -0.18 };
+      legBack = { thighA: 0.52, kneeBend: 1.42, footA: 0.25 };
+      armBack = { shoulderA: 0.92, elbowB: -0.25 };
+      armFront = { shoulderA: -0.52, elbowB: -0.78, weaponA: 0.9 };
+    } else {
+      // 奔跑弹性步态起伏
+      hipY = -24 - Math.abs(Math.sin(runPhase)) * 5.5;
+      torsoLean = 0.16 + Math.sin(runPhase * 2) * 0.04;
+      headTilt = -0.09 - Math.sin(runPhase * 2) * 0.03;
+    }
+
+    // 挥刀/挥伞上半身独立覆盖（奔跑、跳跃中皆可流畅挥斩）
+    if (slashTimer > 0) {
+      headExpr = "slash";
+      const p = 1 - slashTimer / 0.24; // 0 -> 1
+      torsoLean += p < 0.25 ? -0.12 : 0.28 * Math.sin(Math.min(1, (p - 0.25) / 0.6) * Math.PI);
+      if (p < 0.22) {
+        const t = p / 0.22;
+        armFront = {
+          shoulderA: -0.4 - t * 2.15,
+          elbowB: -0.55,
+          weaponA: 0.45
+        };
+      } else if (p < 0.78) {
+        const t = (p - 0.22) / 0.56;
+        const ease = 1 - Math.pow(1 - t, 2.2);
+        armFront = {
+          shoulderA: -2.55 + ease * 2.95,
+          elbowB: -0.45 + ease * 0.35,
+          weaponA: 0.45 + ease * 0.95
+        };
+      } else {
+        const t = (p - 0.78) / 0.22;
+        armFront = {
+          shoulderA: 0.4 - t * 0.35,
+          elbowB: -0.1 - t * 0.45,
+          weaponA: 1.4 - t * 0.65
+        };
+      }
+      armBack = { shoulderA: 0.68, elbowB: -0.62 };
+    } else if (invulnTimer > 1.05) {
+      headExpr = "jump";
+      torsoLean = -0.16;
+    }
+
+    return { hipY, torsoLean, headTilt, headExpr, clothWave, legBack, legFront, armBack, armFront };
+  }
+
+  function drawLeg(ctx, charId, style, leg, isFront) {
+    const thighLen = 12.5;
+    const shinLen = 11.5;
+
+    ctx.save();
+    ctx.rotate(leg.thighA);
+
+    // 大腿
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = LINE_COLOR;
+    if (charId === "kagura") {
+      ctx.fillStyle = style.pants; // 黑短裤
+      drawRoundedRect(ctx, -4.8, -1, 9.6, thighLen * 0.85, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = style.legSkin;
+      drawRoundedRect(ctx, -3.5, thighLen * 0.65, 7, thighLen * 0.45, 3);
+      ctx.fill();
+      ctx.stroke();
+    } else if (charId === "shinpachi" || charId === "katsura") {
+      // 宽松武士袴裤管
+      ctx.fillStyle = isFront ? style.pants : style.pantsShade;
+      ctx.beginPath();
+      ctx.moveTo(-5.5, -1);
+      ctx.lineTo(5.5, -1);
+      ctx.lineTo(6.5, thighLen + 2);
+      ctx.lineTo(-6.2, thighLen + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = isFront ? style.pants : style.pantsShade;
+      drawRoundedRect(ctx, -4.5, -1, 9, thighLen + 2, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 膝关节 -> 小腿
+    ctx.translate(0, thighLen);
+    ctx.rotate(leg.kneeBend);
+
+    if (charId === "kagura") {
+      ctx.fillStyle = style.legSkin;
+      drawRoundedRect(ctx, -3.3, -1, 6.6, shinLen * 0.65, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = style.sock;
+      drawRoundedRect(ctx, -3.4, shinLen * 0.5, 6.8, shinLen * 0.55, 2.5);
+      ctx.fill();
+      ctx.stroke();
+    } else if (charId === "shinpachi" || charId === "katsura") {
+      ctx.fillStyle = isFront ? style.pants : style.pantsShade;
+      ctx.beginPath();
+      ctx.moveTo(-5.6, -2);
+      ctx.lineTo(5.6, -2);
+      ctx.lineTo(4.2, shinLen * 0.72);
+      ctx.lineTo(-4.2, shinLen * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 白足袋
+      ctx.fillStyle = style.shoe;
+      drawRoundedRect(ctx, -3.2, shinLen * 0.6, 6.4, shinLen * 0.45, 2.5);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // 银时黑靴
+      ctx.fillStyle = style.shoe;
+      drawRoundedRect(ctx, -4.2, -1, 8.4, shinLen + 1, 3.5);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 脚踝 -> 鞋 / 草鞋
+    ctx.translate(0, shinLen);
+    ctx.rotate(leg.footA);
+
+    if (charId === "shinpachi" || charId === "katsura") {
+      // 白足袋 + 草鞋
+      ctx.fillStyle = style.shoe;
+      drawRoundedRect(ctx, -3.5, -2, 10.5, 5.2, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = style.sandal;
+      drawRoundedRect(ctx, -4, 1.8, 12.5, 3.4, 1.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = style.sandalStrap;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(1.5, -0.5);
+      ctx.lineTo(4.5, 2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = style.shoe;
+      drawRoundedRect(ctx, -4, -1.5, 12, 5.8, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = style.sole;
+      ctx.fillRect(-3.2, 2.8, 10.2, 1.6);
+    }
+
+    ctx.restore();
+  }
+
+  function drawWeapon(ctx, charId) {
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = LINE_COLOR;
+    if (charId === "gintoki" || charId === "shinpachi") {
+      // 木刀（向斜上方伸出）
+      ctx.fillStyle = "#5c3d2e";
+      drawRoundedRect(ctx, -2.5, -4, 5, 11, 2);
+      ctx.fill();
+      ctx.stroke();
+      if (charId === "shinpachi") {
+        ctx.fillStyle = "#b08968";
+        ctx.fillRect(-5, -5.5, 10, 3);
+        ctx.strokeRect(-5, -5.5, 10, 3);
+      }
+      ctx.fillStyle = charId === "gintoki" ? "#8c5838" : "#9c6644";
+      ctx.beginPath();
+      ctx.moveTo(-2.4, -4);
+      ctx.quadraticCurveTo(-1.5, -24, 1.5, -40);
+      ctx.lineTo(4.2, -38.5);
+      ctx.quadraticCurveTo(2.4, -22, 2.4, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (charId === "katsura") {
+      // 银刃武士刀
+      ctx.fillStyle = "#1f242d";
+      drawRoundedRect(ctx, -2.4, -3, 4.8, 12, 1.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#d4a342";
+      ctx.fillRect(-5.5, -5, 11, 3);
+      ctx.strokeRect(-5.5, -5, 11, 3);
+      ctx.fillStyle = "#e5e9f0";
+      ctx.beginPath();
+      ctx.moveTo(-2, -5);
+      ctx.quadraticCurveTo(-1, -26, 2, -43);
+      ctx.lineTo(4.5, -41);
+      ctx.quadraticCurveTo(2.5, -24, 2, -5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (charId === "kagura") {
+      // 紫阳伞（可向前突刺/挥击）
+      ctx.strokeStyle = "#7c583c";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 8);
+      ctx.lineTo(0, -40);
+      ctx.stroke();
+      // 弯伞柄
+      ctx.beginPath();
+      ctx.arc(-3.5, 8, 3.5, 0, Math.PI);
+      ctx.stroke();
+      // 紫色伞身
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = LINE_COLOR;
+      ctx.fillStyle = "#6d3b9e";
+      ctx.beginPath();
+      ctx.moveTo(0, -42);
+      ctx.lineTo(7.5, -10);
+      ctx.lineTo(-7.5, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#4c1d95";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -40);
+      ctx.lineTo(-2.5, -11);
+      ctx.moveTo(0, -40);
+      ctx.lineTo(2.5, -11);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawArm(ctx, charId, style, arm, isFront, withWeapon) {
+    const upperLen = 10.5;
+    const foreLen = 9.5;
+    const sleeveCol = isFront ? style.frontSleeveColor : style.sleeveColor;
+    const cuffCol = isFront ? style.frontSleeveTrim : style.sleeveCuff;
+
+    ctx.save();
+    ctx.rotate(arm.shoulderA);
+    ctx.lineWidth = 2.1;
+    ctx.strokeStyle = LINE_COLOR;
+
+    // 上臂袖子
+    ctx.fillStyle = sleeveCol;
+    drawRoundedRect(ctx, -4.2, -1.5, 8.4, upperLen + 2, 3.8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.translate(0, upperLen);
+    ctx.rotate(arm.elbowB);
+
+    // 前臂（银时后臂为裸臂，其余带袖口）
+    if (charId === "gintoki" && !isFront) {
+      ctx.fillStyle = cuffCol;
+      ctx.fillRect(-4.1, -1, 8.2, 2.5);
+      ctx.fillStyle = SKIN_COLOR;
+      drawRoundedRect(ctx, -3.2, 0.5, 6.4, foreLen, 3);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = sleeveCol;
+      drawRoundedRect(ctx, -4.4, -1.5, 8.8, foreLen * 0.82, 3.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = cuffCol;
+      ctx.fillRect(-4.3, foreLen * 0.55, 8.6, 2.6);
+    }
+
+    ctx.translate(0, foreLen);
+    if (withWeapon) {
+      ctx.save();
+      ctx.rotate(arm.weaponA || 0.55);
+      drawWeapon(ctx, charId);
+      ctx.restore();
+    }
+    // 手掌
+    ctx.fillStyle = SKIN_COLOR;
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawFlowingBackHair(ctx, animTime, clothWave) {
+    ctx.save();
+    ctx.fillStyle = "#1c1f28";
+    ctx.strokeStyle = LINE_COLOR;
+    ctx.lineWidth = 2.2;
+    const w1 = Math.sin(animTime * 15) * 4 + clothWave * 10;
+    const w2 = Math.cos(animTime * 13) * 3.5 + clothWave * 8;
+    ctx.beginPath();
+    ctx.moveTo(-4, -27);
+    ctx.quadraticCurveTo(-20 - clothWave * 10, -20 + w1 * 0.4, -34 - Math.abs(clothWave) * 8, -9 + w1);
+    ctx.lineTo(-22 - clothWave * 6, -7 + w2 * 0.5);
+    ctx.lineTo(-30 - Math.abs(clothWave) * 5, 1 + w2);
+    ctx.quadraticCurveTo(-15, -2, -5, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTorso(ctx, charId, style, clothWave) {
+    ctx.save();
+    ctx.lineWidth = 2.3;
+    ctx.strokeStyle = LINE_COLOR;
+
+    if (charId === "gintoki") {
+      // 后和服衣摆飘动
+      ctx.fillStyle = style.kimonoShade;
+      ctx.beginPath();
+      ctx.moveTo(-9, -4);
+      ctx.quadraticCurveTo(-22 - clothWave * 10, 4, -25 - clothWave * 12, 11);
+      ctx.lineTo(-9, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 黑底红边内衬
+      ctx.fillStyle = style.torsoTop;
+      drawRoundedRect(ctx, -11, -25, 22, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+      // 红领边
+      ctx.strokeStyle = style.torsoTrim;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-3, -25);
+      ctx.lineTo(4, -15);
+      ctx.lineTo(9, -24);
+      ctx.stroke();
+
+      // 半披白和服 + 蓝云纹
+      ctx.strokeStyle = LINE_COLOR;
+      ctx.lineWidth = 2.3;
+      ctx.fillStyle = style.outerKimono;
+      ctx.beginPath();
+      ctx.moveTo(-11, -6);
+      ctx.lineTo(4, -25);
+      ctx.lineTo(11, -24);
+      ctx.lineTo(12, 4);
+      ctx.lineTo(-10, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 蓝波浪衣摆纹
+      ctx.strokeStyle = style.waveBlue;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(-18 - clothWave * 8, 8, 4.5, 0.3, Math.PI * 1.4);
+      ctx.stroke();
+
+      // 红色腰带
+      ctx.strokeStyle = LINE_COLOR;
+      ctx.lineWidth = 2;
+      ctx.fillStyle = style.sash;
+      drawRoundedRect(ctx, -11.5, -5, 23, 6.5, 2.5);
+      ctx.fill();
+      ctx.stroke();
+    } else if (charId === "kagura") {
+      // 飘动红金旗袍下摆
+      ctx.fillStyle = style.torsoShade;
+      ctx.beginPath();
+      ctx.moveTo(-10, -2);
+      ctx.quadraticCurveTo(-18 - clothWave * 9, 8, -20 - clothWave * 11, 14);
+      ctx.lineTo(13 + clothWave * 4, 12);
+      ctx.lineTo(10, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 旗袍上身
+      ctx.fillStyle = style.torsoTop;
+      drawRoundedRect(ctx, -10.5, -25, 21, 26, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // 金色领口与盘扣斜襟
+      ctx.strokeStyle = style.torsoTrim;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(-6, -24);
+      ctx.lineTo(6, -24);
+      ctx.moveTo(1, -24);
+      ctx.lineTo(6, -15);
+      ctx.lineTo(6, -4);
+      ctx.moveTo(-17 - clothWave * 9, 13);
+      ctx.lineTo(11 + clothWave * 4, 11);
+      ctx.stroke();
+    } else if (charId === "shinpachi") {
+      // 白色道场服上衣 + 斜交领
+      ctx.fillStyle = style.torsoTop;
+      drawRoundedRect(ctx, -10.5, -25, 21, 23, 5.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = LINE_COLOR;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-4, -25);
+      ctx.lineTo(5, -14);
+      ctx.moveTo(5, -25);
+      ctx.lineTo(0, -19);
+      ctx.stroke();
+
+      // 深蓝武士袴腰部与飘动裙摆
+      ctx.lineWidth = 2.2;
+      ctx.fillStyle = style.pants;
+      drawRoundedRect(ctx, -11.5, -7, 23, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = style.sash;
+      ctx.fillRect(-11, -7.5, 22, 3.5);
+    } else if (charId === "katsura") {
+      // 青蓝武士和服
+      ctx.fillStyle = style.torsoTop;
+      drawRoundedRect(ctx, -11, -25, 22, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+      // 白色内领 V 字
+      ctx.fillStyle = style.torsoTrim;
+      ctx.beginPath();
+      ctx.moveTo(-4, -25);
+      ctx.lineTo(6, -25);
+      ctx.lineTo(2, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 金黄腰带 + 深蓝袴腰
+      ctx.fillStyle = style.sash;
+      drawRoundedRect(ctx, -11.2, -6.5, 22.4, 5.5, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = style.pants;
+      ctx.fillRect(-11, -1.5, 22, 5);
+    }
+    ctx.restore();
+  }
+
+  function drawAnimeHead(ctx, charId, headExpr) {
+    const headMap = charHeads[charId];
+    const entry = (headMap && headMap[headExpr] && headMap[headExpr].loaded)
+      ? headMap[headExpr]
+      : headMap && headMap.run && headMap.run.loaded
+      ? headMap.run
+      : null;
+
+    if (entry) {
+      const headSize = 60;
+      // 160x160 头部图片统一脖颈锚点在 (80, 140) -> 缩放后 (30, 52.5)
+      ctx.drawImage(entry.img, -30, -52.5, headSize, headSize);
+      return;
+    }
+
+    // 未加载完时的五官矢量兜底
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = LINE_COLOR;
+    ctx.fillStyle = SKIN_COLOR;
+    ctx.beginPath();
+    ctx.arc(0, -16, 15.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#1e2430";
+    ctx.beginPath();
+    ctx.arc(5, -16, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSkeletalCharacter(ctx, charId, poseState, animTime) {
+    const style = CHAR_STYLES[charId] || CHAR_STYLES.gintoki;
+    const pose = computePose(charId, { ...poseState, animTime });
+    const { squashX = 1, squashY = 1, flipAngle = 0, slashTimer = 0, sliding = false } = poseState;
+
+    ctx.save();
+    const lungeX = slashTimer > 0 ? 9 * (slashTimer / 0.24) : 0;
+    ctx.translate(lungeX, 0);
+    ctx.scale(squashX, squashY);
+
+    if (flipAngle > 0) {
+      ctx.translate(0, -40);
+      ctx.rotate(flipAngle);
+      ctx.translate(0, 40);
+    }
+
+    // 髋部原点
+    ctx.translate(0, pose.hipY);
+
+    // 1. 后层飘动长发（桂）
+    if (style.hairFlow) {
+      ctx.save();
+      ctx.rotate(pose.torsoLean * 0.6);
+      drawFlowingBackHair(ctx, animTime, pose.clothWave);
+      ctx.restore();
+    }
+
+    // 2. 后臂（身躯后侧）
+    ctx.save();
+    ctx.rotate(pose.torsoLean);
+    ctx.translate(3, -20);
+    drawArm(ctx, charId, style, pose.armBack, false, false);
+    ctx.restore();
+
+    // 3. 后腿（大腿 + 小腿 + 鞋）
+    ctx.save();
+    ctx.translate(-3, 0);
+    drawLeg(ctx, charId, style, pose.legBack, false);
+    ctx.restore();
+
+    // 4. 躯干与服饰
+    ctx.save();
+    ctx.rotate(pose.torsoLean);
+    drawTorso(ctx, charId, style, pose.clothWave);
+    ctx.restore();
+
+    // 5. 前腿（大腿 + 小腿 + 鞋）
+    ctx.save();
+    ctx.translate(3, 0);
+    drawLeg(ctx, charId, style, pose.legFront, true);
+    ctx.restore();
+
+    // 6. 高清三表情原著头部（随脖颈旋转微俯仰）
+    ctx.save();
+    ctx.rotate(pose.torsoLean);
+    ctx.translate(1, -24);
+    ctx.rotate(pose.headTilt);
+    drawAnimeHead(ctx, charId, pose.headExpr);
+    ctx.restore();
+
+    // 7. 前臂 + 随手臂挥舞的武器
+    ctx.save();
+    ctx.rotate(pose.torsoLean);
+    ctx.translate(-3, -19);
+    drawArm(ctx, charId, style, pose.armFront, true, true);
+    ctx.restore();
+
+    // 8. 滑铲风痕线
+    if (sliding) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-48, 2);
+      ctx.lineTo(-18, 2);
+      ctx.moveTo(-58, -14);
+      ctx.lineTo(-24, -14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -98,13 +775,13 @@
       w,
       h,
       vy = 0,
-      onGround,
-      sliding,
-      slashTimer,
-      animTime,
-      sugarRush,
-      invulnTimer,
-      runPhase = animTime * 9,
+      onGround = true,
+      sliding = false,
+      slashTimer = 0,
+      animTime = 0,
+      sugarRush = false,
+      invulnTimer = 0,
+      runPhase = animTime * 11,
       squashX = 1,
       squashY = 1,
       flipAngle = 0,
@@ -122,25 +799,21 @@
     // 地面脚底阴影
     if (onGround) {
       ctx.save();
-      ctx.fillStyle = "rgba(20, 26, 36, 0.25)";
+      ctx.fillStyle = "rgba(20, 26, 36, 0.26)";
       ctx.beginPath();
-      ctx.ellipse(cx + (sliding ? 6 : 0), bottomY + 1, sliding ? 34 : 24, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + (sliding ? 4 : 0), bottomY + 1, sliding ? 34 : 22, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 糖分暴走光环与运动残影
+    // 糖分暴走光环与完整骨骼运动残影
     if (sugarRush) {
       if (trail && trail.length > 0) {
         trail.forEach((tr, idx) => {
-          const tSprite = resolvePoseSprite(charId, tr.pose || "run1");
-          if (!tSprite) return;
           ctx.save();
           ctx.globalAlpha = 0.14 + idx * 0.08;
           ctx.translate(tr.x + w / 2, tr.y + h);
-          const drawH = 92;
-          const drawW = drawH * (tSprite.img.naturalWidth / tSprite.img.naturalHeight);
-          ctx.drawImage(tSprite.img, -drawW * tSprite.anchorX, -drawH + 3, drawW, drawH);
+          drawSkeletalCharacter(ctx, charId, tr, animTime);
           ctx.restore();
         });
       }
@@ -158,359 +831,34 @@
       ctx.restore();
     }
 
-    // 选定当前动作帧
-    let poseName = "run1";
-    if (slashTimer > 0) {
-      poseName = "slash";
-    } else if (!onGround) {
-      poseName = "jump";
-    } else if (sliding) {
-      poseName = "run1";
-    } else {
-      poseName = Math.floor(runPhase / Math.PI) % 2 === 0 ? "run1" : "run2";
-    }
+    const headMap = charHeads[charId];
+    const hasHead = headMap && (headMap.run.loaded || headMap.jump.loaded || headMap.slash.loaded);
+    const fb = charFallbackSprites[charId];
 
-    const activeSprite = resolvePoseSprite(charId, poseName);
-
-    if (activeSprite) {
+    if (hasHead || !(fb && fb.loaded)) {
       ctx.save();
-      const lungeX = slashTimer > 0 ? 10 * (slashTimer / 0.24) : 0;
-      const runStepBounce = onGround && !sliding && slashTimer <= 0 ? -Math.abs(Math.sin(runPhase)) * 7.5 : 0;
-
-      ctx.translate(cx + lungeX, bottomY + runStepBounce);
-      ctx.scale(squashX, squashY);
-
-      if (sliding) {
-        ctx.rotate(-0.44);
-        ctx.scale(1.12, 0.62);
-      } else if (!onGround) {
-        if (flipAngle > 0) {
-          ctx.translate(0, -44);
-          ctx.rotate(flipAngle);
-          ctx.translate(0, 44);
-        } else {
-          const airTilt = Math.max(-0.16, Math.min(0.18, vy * 0.00022));
-          ctx.rotate(airTilt);
-        }
-      } else if (slashTimer > 0) {
-        ctx.rotate(0.08 * (slashTimer / 0.24));
-      } else {
-        // 奔跑时呼吸与前倾摆动
-        ctx.rotate(Math.sin(runPhase) * 0.055 + 0.04);
-      }
-
-      const img = activeSprite.img;
-      const drawH = 92;
-      const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-      ctx.drawImage(img, -drawW * activeSprite.anchorX, -drawH + 3, drawW, drawH);
-
-      // 滑铲风痕线
-      if (sliding) {
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-        ctx.lineWidth = 2.5;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(-48, -14);
-        ctx.lineTo(-18, -14);
-        ctx.moveTo(-58, -28);
-        ctx.lineTo(-26, -28);
-        ctx.stroke();
-      }
-
-      drawSlashArc(ctx, charId, slashTimer, sugarRush, 22, -38);
+      ctx.translate(cx, bottomY);
+      drawSkeletalCharacter(
+        ctx,
+        charId,
+        { vy, onGround, sliding, slashTimer, invulnTimer, runPhase, squashX, squashY, flipAngle },
+        animTime
+      );
+      drawSlashArc(ctx, charId, slashTimer, sugarRush, 20, -38);
       ctx.restore();
       ctx.restore();
       return;
     }
 
-    const bob = onGround && !sliding ? Math.sin(animTime * 18) * 3 : 0;
-
-    // 滑铲压扁或跑步上下律动（未加载图片时的矢量兜底）
+    // 若头部尚未加载完成但旧整图已缓存，临时兜底
+    ctx.save();
     ctx.translate(cx, bottomY);
-    if (sliding) {
-      ctx.rotate(-0.42);
-      ctx.scale(1.08, 0.64);
-    }
-
-    const legSwing = onGround && !sliding ? Math.sin(animTime * 18) * 10 : 6;
-
-    // 1. 双腿 & 木屐/鞋
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#1e2430";
-    ctx.fillStyle = charId === "kagura" ? "#f8edeb" : "#2b2d42";
-    // 左腿
-    ctx.save();
-    ctx.translate(-8, -16 + bob * 0.3);
-    ctx.rotate((legSwing * Math.PI) / 180);
-    drawRoundedRect(ctx, -5, 0, 10, 16, 4);
-    ctx.fill();
-    ctx.stroke();
+    const img = fb.img;
+    const drawH = 92;
+    const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+    ctx.drawImage(img, -drawW * 0.5, -drawH + 3, drawW, drawH);
+    drawSlashArc(ctx, charId, slashTimer, sugarRush, 20, -38);
     ctx.restore();
-    // 右腿
-    ctx.save();
-    ctx.translate(8, -16 + bob * 0.3);
-    ctx.rotate((-legSwing * Math.PI) / 180);
-    drawRoundedRect(ctx, -5, 0, 10, 16, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // 2. 身体服饰
-    ctx.save();
-    ctx.translate(0, -14 + bob);
-
-    if (charId === "gintoki") {
-      // 黑底内衬 + 蓝纹白和服
-      ctx.fillStyle = "#1d222b";
-      drawRoundedRect(ctx, -17, -42, 34, 42, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#f4f6f9";
-      drawRoundedRect(ctx, -16, -41, 24, 40, 6);
-      ctx.fill();
-      ctx.stroke();
-      // 蓝云纹饰边
-      ctx.strokeStyle = "#4895ef";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(-6, -12, 7, 0.2, Math.PI * 1.4);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(4, -22, 6, 0.5, Math.PI * 1.5);
-      ctx.stroke();
-      ctx.strokeStyle = "#1e2430";
-      ctx.lineWidth = 2;
-      // 红色腰带
-      ctx.fillStyle = "#c1121f";
-      ctx.fillRect(-16, -15, 32, 6);
-    } else if (charId === "kagura") {
-      // 红色旗袍 + 金边
-      ctx.fillStyle = "#d90429";
-      drawRoundedRect(ctx, -16, -40, 32, 39, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = "#ffd166";
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(-12, -36, 24, 30);
-      ctx.strokeStyle = "#1e2430";
-      ctx.lineWidth = 2;
-    } else if (charId === "shinpachi") {
-      // 蓝白道场服
-      ctx.fillStyle = "#edf2f4";
-      drawRoundedRect(ctx, -15, -41, 30, 24, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#2b4570";
-      drawRoundedRect(ctx, -16, -20, 32, 20, 4);
-      ctx.fill();
-      ctx.stroke();
-    } else if (charId === "katsura") {
-      // 桂小太郎：青蓝武士和服 + 白色羽织前襟 + 飘逸长发后摆
-      ctx.fillStyle = "#1b1d26";
-      ctx.beginPath();
-      ctx.moveTo(-14, -44);
-      ctx.quadraticCurveTo(-28 - Math.sin(animTime * 14) * 5, -20, -24 - Math.sin(animTime * 14) * 6, 2);
-      ctx.lineTo(-8, -8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#28587b";
-      drawRoundedRect(ctx, -16, -41, 32, 40, 7);
-      ctx.fill();
-      ctx.stroke();
-      // 白色内领
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.moveTo(-6, -41);
-      ctx.lineTo(6, -41);
-      ctx.lineTo(0, -25);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // 腰带
-      ctx.fillStyle = "#e09f3e";
-      ctx.fillRect(-16, -15, 32, 5);
-    }
-
-    // 3. 头部与发型
-    ctx.save();
-    ctx.translate(0, -54);
-
-    // 脸
-    ctx.fillStyle = "#ffe5d0";
-    ctx.beginPath();
-    ctx.arc(0, 0, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    if (charId === "gintoki") {
-      // 银色自然卷
-      ctx.fillStyle = "#dce6f2";
-      ctx.beginPath();
-      ctx.arc(-2, -5, 17, Math.PI * 0.85, Math.PI * 2.15);
-      ctx.lineTo(16, 2);
-      ctx.lineTo(11, -3);
-      ctx.lineTo(5, 3);
-      ctx.lineTo(-2, -4);
-      ctx.lineTo(-10, 3);
-      ctx.lineTo(-16, -1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // 死鱼眼 + 眉鼻嘴
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, -2, 10, 5);
-      ctx.fillStyle = "#1e2430";
-      ctx.fillRect(0, -3, 10, 2);
-      ctx.fillStyle = "#b91c1c";
-      ctx.beginPath();
-      ctx.arc(5.5, 1, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#1e2430";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(10, 4);
-      ctx.lineTo(12, 6);
-      ctx.moveTo(4, 9);
-      ctx.quadraticCurveTo(8, 11, 11, 8.5);
-      ctx.stroke();
-      ctx.lineWidth = 2;
-    } else if (charId === "kagura") {
-      // 橘红发 + 标志性双丸子头
-      ctx.fillStyle = "#e76f51";
-      ctx.beginPath();
-      ctx.arc(0, -4, 16.5, Math.PI, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // 丸子头罩
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(-15, -13, 7, 0, Math.PI * 2);
-      ctx.arc(11, -15, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // 蓝眼睛 + 元气笑脸
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(6, 0, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#219ebc";
-      ctx.beginPath();
-      ctx.arc(6.5, 0.5, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(7.4, -0.6, 1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#e63946";
-      ctx.beginPath();
-      ctx.arc(6.5, 7, 3.2, 0, Math.PI);
-      ctx.fill();
-    } else if (charId === "shinpachi") {
-      // 深棕短发 + 闪亮眼镜本体
-      ctx.fillStyle = "#5c4742";
-      ctx.beginPath();
-      ctx.arc(0, -5, 16.5, Math.PI * 0.9, Math.PI * 2.1);
-      ctx.fill();
-      ctx.stroke();
-      // 粗框眼镜（本体！）
-      ctx.fillStyle = "#a8dadc";
-      ctx.strokeStyle = "#111";
-      ctx.lineWidth = 2.6;
-      ctx.fillRect(-3, -4, 10, 7);
-      ctx.strokeRect(-3, -4, 10, 7);
-      ctx.fillRect(9, -4, 10, 7);
-      ctx.strokeRect(9, -4, 10, 7);
-      // 眼镜反光
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-1, -2);
-      ctx.lineTo(4, 1);
-      ctx.moveTo(11, -2);
-      ctx.lineTo(16, 1);
-      ctx.stroke();
-      // 吐槽大嘴
-      ctx.fillStyle = "#d62828";
-      ctx.strokeStyle = "#1e2430";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(7, 8, 4, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.lineWidth = 2;
-    } else if (charId === "katsura") {
-      // 桂小太郎黑长直发 + 刘海
-      ctx.fillStyle = "#1b1d26";
-      ctx.beginPath();
-      ctx.arc(-1, -5, 17, Math.PI * 0.8, Math.PI * 2.15);
-      ctx.lineTo(15, 4);
-      ctx.lineTo(8, -4);
-      ctx.lineTo(-10, 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // 坚毅正经眼 + 剑眉 + 嘴
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(2, -2, 8, 4);
-      ctx.fillStyle = "#1e2430";
-      ctx.beginPath();
-      ctx.arc(6.5, 0, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(1, -5, 10, 2);
-      ctx.strokeStyle = "#1e2430";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(4, 8);
-      ctx.lineTo(10, 8);
-      ctx.stroke();
-      ctx.lineWidth = 2;
-    }
-
-    ctx.restore();
-
-    // 4. 武器与挥刀刀光
-    ctx.save();
-    ctx.translate(10, -24);
-    const slashing = slashTimer > 0;
-    const angle = slashing ? -0.9 + (1 - slashTimer / 0.24) * 2.1 : -0.35 + Math.sin(animTime * 14) * 0.08;
-    ctx.rotate(angle);
-
-    if (charId === "kagura") {
-      // 神乐紫阳伞
-      ctx.fillStyle = "#7b2cbf";
-      ctx.beginPath();
-      ctx.moveTo(0, -34);
-      ctx.lineTo(14, -10);
-      ctx.lineTo(-8, -10);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#3c096c";
-      ctx.fillRect(-2, -10, 4, 20);
-    } else if (charId === "katsura") {
-      // 桂的武士刀（银刃黑柄）
-      ctx.fillStyle = "#1e2430";
-      ctx.fillRect(-2, 0, 5, 12);
-      ctx.fillStyle = "#e5e9f0";
-      ctx.fillRect(-1.5, -36, 4, 36);
-      ctx.strokeRect(-1.5, -36, 4, 36);
-    } else {
-      // 洞爷湖木刀
-      ctx.fillStyle = "#9c6644";
-      ctx.fillRect(-2.5, -34, 5, 42);
-      ctx.strokeRect(-2.5, -34, 5, 42);
-      ctx.fillStyle = "#1e2430";
-      ctx.fillRect(-3, 0, 6, 9);
-    }
-    ctx.restore();
-
-    // 挥砍弧形刀光
-    drawSlashArc(ctx, charId, slashTimer, sugarRush, 14, -26);
-
-    ctx.restore(); // body
     ctx.restore();
   }
 
